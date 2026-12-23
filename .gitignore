@@ -1,6 +1,7 @@
 x64
 .vscode
 
+# ===== C/C++ build artifacts =====
 # Prerequisites
 *.d
 
@@ -14,8 +15,9 @@ x64
 *.ilk
 *.map
 *.exp
+*.sbr
 
-# Precompiled Headers
+# Precompiled headers
 *.gch
 *.pch
 
@@ -29,6 +31,7 @@ x64
 *.dll
 *.so
 *.so.*
+lib*.so.*
 *.dylib
 
 # Executables
@@ -44,8 +47,91 @@ x64
 *.su
 *.idb
 *.pdb
+*.bak
+*.cache
+*.log
 
-# Kernel Module Compile Results
+# ===== Visual Studio / MSVC =====
+Thumbs.db
+*.aps
+*.aws
+*.atsuo
+*.workspace
+*.user
+*.vspscc
+*.vssscc
+*.ncb
+*.suo
+*.sln.docstates
+*.tlb
+*.tlh
+*_i.c
+*_p.c
+[Bb]in
+[Dd]ebug*/
+[Rr]elease*/
+Debug/
+build/
+obj/
+_ReSharper*/
+[Tt]est[Rr]esult*
+$tf*/
+.vs/
+.vscode
+.pio/
+
+# ===== AVR Studio =====
+*.pdsbak
+
+# ===== Quartus (FPGA) generated files =====
+*.rpt
+*.done
+*.smsg
+*.summary
+*.jdi
+*.qws
+*.qdf
+*.temp
+*.pin
+output_files/
+db/
+incremental_db/
+simulation/
+*.psm
+*.swo
+*.mti
+red/
+*.hif
+transcript
+*.rbf
+*.wlf
+work/
+*.echo
+*_map.txt
+*_report.html
+*_dump.txt
+*.sld
+*.sof
+*.pof
+*.dpf
+*.eqn
+*.cmp
+*.pplq.rdb
+*_ie_info.json
+undo_redo.txt
+serv_req_info.txt
+sopc_builder_log.txt
+
+# ===== Simulink =====
+hdlsrc/
+*_prj/
+hdl_*/
+slprj/
+*_ert_rtw/
+*.autosave
+*.slxc
+
+# ===== Kernel module compile results =====
 *.mod*
 *.cmd
 .tmp_versions/
@@ -53,3 +139,66 @@ modules.order
 Module.symvers
 Mkfile.old
 dkms.conf
+
+# ===== WiringPi build files =====
+*~
+debian-template/wiringPi
+debian-template/wiringpi-*.deb
+gpio/gpio
+WiringPi-master/
+Pigpio-master/
+
+# ===== Archives =====
+*.zip
+# Quartus_Examples: 일부 예제는 프로젝트가 .zip으로만 있음
+!Digital_Logics/Quartus_Examples/**/*.zip
+
+# ===== Project-specific =====
+Digital_Logics/VHDL/
+99_Archive/
+Demo*/
+Demo*
+Wokwi/
+PDF/
+
+# ===== 2026-10-01 정리: 자동생성 파일 추가 =====
+# Quartus (추가)
+*.qmsg
+*.qarlog
+greybox_tmp/
+.qsys_edit/
+qsim/
+Quartus_labs/
+Quartus_legacy_devices/
+Quartus_sim_examples/
+
+# ModelSim
+*.vstf
+*.cr.mti
+# Visual Studio (추가)
+x64/
+ipch/
+*.tlog
+*.lastbuildstate
+*.recipe
+*.VC.db
+*.VC.opendb
+# MATLAB/Simulink (추가)
+*.asv
+*_grt_rtw/
+# Python
+__pycache__/
+*.pyc
+
+# ===== 2026-10-01: 학생이 받아서 바로 열 수 있도록 프로젝트 파일은 추적 =====
+# (*.qsf, *.sdc, *.vcxproj(.filters), CMakeLists.txt, *.mpf, *.ini, *.xml 전체 무시 규칙을 제거하고 좁힌 규칙으로 대체)
+desktop.ini
+modelsim.ini
+*_ie_info.xml
+cmp_state.ini
+.sopc_builder/
+# KiCad 자동 백업/개인 설정
+.history/
+*-backups/
+*.kicad_prl
+fp-info-cache
