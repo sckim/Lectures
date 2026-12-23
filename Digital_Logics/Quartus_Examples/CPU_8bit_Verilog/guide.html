@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="8비트 누산기 CPU Verilog 예제의 구조, 명령어, 프로그램, 시뮬레이션 및 DE1-SoC 사용 방법">
+  <title>8비트 누산기 CPU 예제 설명서</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172033;
+      --muted: #526078;
+      --paper: #ffffff;
+      --canvas: #f2f5fa;
+      --line: #dce3ee;
+      --accent: #2457c5;
+      --accent-soft: #eaf0ff;
+      --code: #172033;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 16px/1.7 "Segoe UI", "Malgun Gothic", sans-serif;
+    }
+    header {
+      padding: 3.5rem 1.25rem 2.75rem;
+      background: linear-gradient(135deg, #173b83, #2869d6);
+      color: #fff;
+    }
+    .hero, main, footer { width: min(1050px, calc(100% - 2rem)); margin: 0 auto; }
+    .eyebrow { margin: 0 0 .4rem; color: #d8e5ff; font-size: .9rem; letter-spacing: .08em; }
+    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.2; }
+    header p:last-child { max-width: 720px; margin: 1rem 0 0; color: #e8efff; }
+    main { padding: 1.5rem 0 3rem; }
+    nav, section {
+      margin: 1rem 0;
+      padding: 1.5rem;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+      box-shadow: 0 5px 18px rgb(23 32 51 / 4%);
+    }
+    nav h2, section h2 { margin-top: 0; }
+    nav ul { display: flex; flex-wrap: wrap; gap: .35rem 1.25rem; padding-left: 1.2rem; margin-bottom: 0; }
+    a { color: var(--accent); }
+    h2 { margin-bottom: .65rem; font-size: 1.45rem; }
+    h3 { margin: 1.5rem 0 .45rem; font-size: 1.1rem; }
+    p { margin: .55rem 0; }
+    .lead { color: var(--muted); }
+    .callout {
+      padding: .8rem 1rem;
+      border-left: 4px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+      background: var(--accent-soft);
+    }
+    .table-wrap { overflow-x: auto; margin: .8rem 0; }
+    table { width: 100%; border-collapse: collapse; min-width: 600px; }
+    th, td { padding: .65rem .75rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { background: #f7f9fd; white-space: nowrap; }
+    code, pre { font-family: Consolas, "Cascadia Code", monospace; }
+    code { padding: .1rem .3rem; border-radius: 4px; background: #edf1f7; font-size: .92em; }
+    pre {
+      overflow-x: auto;
+      padding: 1rem 1.15rem;
+      border-radius: 9px;
+      background: var(--code);
+      color: #eff4ff;
+      line-height: 1.55;
+    }
+    pre code { padding: 0; background: transparent; color: inherit; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .8rem; }
+    .card { padding: 1rem; border: 1px solid var(--line); border-radius: 10px; }
+    .card h3 { margin: 0 0 .25rem; }
+    footer { padding: 0 0 2rem; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 600px) {
+      nav, section { padding: 1rem; }
+      header { padding-top: 2.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hero">
+      <p class="eyebrow">VERILOG · DIGITAL LOGIC</p>
+      <h1>8비트 누산기 CPU 예제</h1>
+      <p>Verilog로 구성한 소형 멀티사이클 CPU를 살펴보고, 1부터 10까지 더하는 프로그램을 시뮬레이션하거나 DE1-SoC 보드에서 실행하는 방법을 안내합니다.</p>
+    </div>
+  </header>
+
+  <main>
+    <nav aria-label="문서 목차">
+      <h2>목차</h2>
+      <ul>
+        <li><a href="#overview">예제 개요</a></li>
+        <li><a href="#architecture">CPU 구조</a></li>
+        <li><a href="#instruction-set">명령어 집합</a></li>
+        <li><a href="#program">예제 프로그램</a></li>
+        <li><a href="#simulation">시뮬레이션</a></li>
+        <li><a href="#board">DE1-SoC 보드 실행</a></li>
+        <li><a href="#files">파일 안내</a></li>
+      </ul>
+    </nav>
+
+    <section id="overview">
+      <h2>예제 개요</h2>
+      <p>이 프로젝트는 8비트 누산기(ACC)를 중심으로 한 교육용 CPU입니다. 8비트 명령어를 ROM에서 순서대로 읽고, 제어 유닛의 멀티사이클 FSM이 데이터패스와 메모리의 동작을 제어합니다.</p>
+      <div class="callout">
+        <strong>확인할 결과:</strong> 내장 프로그램이 1 + 2 + … + 10을 계산해 OUT 레지스터에 <code>55</code> (16진수 <code>0x37</code>)를 저장한 뒤 정지합니다.
+      </div>
+      <p>명령어는 8비트이며 상위 4비트가 opcode, 하위 4비트가 operand입니다. operand는 명령어에 따라 4비트 즉치값, 데이터 RAM 주소 또는 분기 주소로 사용됩니다.</p>
+    </section>
+
+    <section id="architecture">
+      <h2>CPU 구조</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>데이터패스</h3>
+          <p><code>cpu_core.v</code>가 PC(4비트), IR(8비트), ACC(8비트), Z 플래그, OUT 레지스터를 연결합니다. 제어 신호가 각 레지스터의 갱신 시점을 결정합니다.</p>
+        </article>
+        <article class="card">
+          <h3>제어 유닛</h3>
+          <p><code>cpu_ctrl.v</code>는 FETCH → DECODE → EXECUTE 상태를 순환하는 FSM입니다. HLT를 디코드하면 HALT 상태에 진입해 유지합니다.</p>
+        </article>
+        <article class="card">
+          <h3>ALU</h3>
+          <p><code>cpu_alu.v</code>는 PASS B, ADD, SUB, AND, OR 연산을 수행하고 결과가 0인지 나타내는 신호를 만듭니다.</p>
+        </article>
+        <article class="card">
+          <h3>메모리</h3>
+          <p><code>cpu_rom.v</code>는 16 × 8비트 명령어 ROM이고, <code>cpu_ram.v</code>는 16 × 8비트 데이터 RAM입니다. RAM은 비동기 읽기와 동기 쓰기를 사용합니다.</p>
+        </article>
+      </div>
+
+      <h3>상태별 동작</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>상태</th><th>주요 동작</th><th>다음 상태</th></tr></thead>
+          <tbody>
+            <tr><td>FETCH</td><td>ROM에서 현재 PC의 명령어를 IR에 적재하고 PC를 증가시킵니다.</td><td>DECODE</td></tr>
+            <tr><td>DECODE</td><td>opcode를 확인합니다. HLT이면 실행 상태를 거치지 않고 정지 상태로 갑니다.</td><td>EXECUTE 또는 HALT</td></tr>
+            <tr><td>EXECUTE</td><td>명령어에 따라 ALU, RAM, PC, ACC 또는 OUT 레지스터를 갱신합니다.</td><td>FETCH</td></tr>
+            <tr><td>HALT</td><td>CPU 정지 상태를 유지하고 <code>halted</code>를 활성화합니다.</td><td>HALT</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Z 플래그는 LDI, LDA, ADD, SUB, AND, OR 명령어 실행 결과를 기준으로 갱신됩니다. STA, 분기, OUT 명령어는 Z 플래그를 변경하지 않습니다.</p>
+    </section>
+
+    <section id="instruction-set">
+      <h2>명령어 집합</h2>
+      <p>기계어 형식은 <code>[7:4] opcode | [3:0] operand</code>입니다. 산술 및 논리 명령의 메모리 피연산자는 <code>M[operand]</code>로 표기합니다.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Opcode</th><th>명령어</th><th>동작</th><th>Z 갱신</th></tr></thead>
+          <tbody>
+            <tr><td><code>0</code></td><td>NOP</td><td>상태를 변경하지 않습니다.</td><td>아니요</td></tr>
+            <tr><td><code>1</code></td><td>LDI imm</td><td>ACC ← zero-extend(imm)</td><td>예</td></tr>
+            <tr><td><code>2</code></td><td>LDA addr</td><td>ACC ← M[addr]</td><td>예</td></tr>
+            <tr><td><code>3</code></td><td>STA addr</td><td>M[addr] ← ACC</td><td>아니요</td></tr>
+            <tr><td><code>4</code></td><td>ADD addr</td><td>ACC ← ACC + M[addr] (8비트 결과)</td><td>예</td></tr>
+            <tr><td><code>5</code></td><td>SUB addr</td><td>ACC ← ACC − M[addr] (8비트 결과)</td><td>예</td></tr>
+            <tr><td><code>6</code></td><td>AND addr</td><td>ACC ← ACC AND M[addr]</td><td>예</td></tr>
+            <tr><td><code>7</code></td><td>OR addr</td><td>ACC ← ACC OR M[addr]</td><td>예</td></tr>
+            <tr><td><code>8</code></td><td>JMP addr</td><td>PC ← addr</td><td>아니요</td></tr>
+            <tr><td><code>9</code></td><td>JZ addr</td><td>Z = 1일 때 PC ← addr</td><td>아니요</td></tr>
+            <tr><td><code>A</code></td><td>JNZ addr</td><td>Z = 0일 때 PC ← addr</td><td>아니요</td></tr>
+            <tr><td><code>B</code></td><td>OUT</td><td>출력 레지스터 ← ACC</td><td>아니요</td></tr>
+            <tr><td><code>F</code></td><td>HLT</td><td>CPU를 HALT 상태에 둡니다.</td><td>아니요</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="lead">ACC의 덧셈과 뺄셈 결과는 8비트로 저장되므로 범위를 넘는 비트는 버려집니다. 즉치값은 4비트이며 LDI에서 0으로 확장되어 ACC에 저장됩니다.</p>
+    </section>
+
+    <section id="program">
+      <h2>내장 프로그램: 1부터 10까지의 합</h2>
+      <p>프로그램은 데이터 RAM의 M[0]에 현재 값 <code>i</code>, M[1]에 누적 합 <code>sum</code>, M[2]에 감소값 1을 저장합니다. 반복문에서 <code>sum</code>에 <code>i</code>를 더한 뒤 <code>i</code>를 1씩 감소시키고, Z 플래그를 이용해 반복 여부를 판단합니다.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ROM 주소</th><th>기계어</th><th>명령어</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td><code>0</code></td><td><code>1A</code></td><td>LDI 10</td><td>ACC에 10 적재</td></tr>
+            <tr><td><code>1</code></td><td><code>30</code></td><td>STA 0</td><td>M[0] = i = 10</td></tr>
+            <tr><td><code>2</code></td><td><code>10</code></td><td>LDI 0</td><td>ACC에 0 적재</td></tr>
+            <tr><td><code>3</code></td><td><code>31</code></td><td>STA 1</td><td>M[1] = sum = 0</td></tr>
+            <tr><td><code>4</code></td><td><code>11</code></td><td>LDI 1</td><td>감소값 1 적재</td></tr>
+            <tr><td><code>5</code></td><td><code>32</code></td><td>STA 2</td><td>M[2] = 1</td></tr>
+            <tr><td><code>6</code></td><td><code>21</code></td><td>LDA 1</td><td>반복 시작: ACC = sum</td></tr>
+            <tr><td><code>7</code></td><td><code>40</code></td><td>ADD 0</td><td>ACC = sum + i</td></tr>
+            <tr><td><code>8</code></td><td><code>31</code></td><td>STA 1</td><td>sum = ACC</td></tr>
+            <tr><td><code>9</code></td><td><code>20</code></td><td>LDA 0</td><td>ACC = i</td></tr>
+            <tr><td><code>A</code></td><td><code>52</code></td><td>SUB 2</td><td>ACC = i − 1, Z 갱신</td></tr>
+            <tr><td><code>B</code></td><td><code>30</code></td><td>STA 0</td><td>i = ACC</td></tr>
+            <tr><td><code>C</code></td><td><code>A6</code></td><td>JNZ 6</td><td>i가 0이 아니면 반복 주소 6으로 분기</td></tr>
+            <tr><td><code>D</code></td><td><code>21</code></td><td>LDA 1</td><td>최종 sum을 ACC에 적재</td></tr>
+            <tr><td><code>E</code></td><td><code>B0</code></td><td>OUT</td><td>ACC를 출력 레지스터에 저장</td></tr>
+            <tr><td><code>F</code></td><td><code>F0</code></td><td>HLT</td><td>프로그램 종료</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>반복 종료 시 최종 합은 10 + 9 + … + 1 = 55입니다. 10진수 55는 16진수 <code>0x37</code>입니다.</p>
+    </section>
+
+    <section id="simulation">
+      <h2>시뮬레이션</h2>
+      <h3>Icarus Verilog로 실행</h3>
+      <ol>
+        <li>터미널의 현재 디렉터리를 이 예제 폴더로 지정합니다.</li>
+        <li>아래 명령으로 테스트벤치와 CPU 모듈을 컴파일합니다.</li>
+        <li>생성된 시뮬레이션 실행 파일을 실행합니다.</li>
+      </ol>
+      <pre><code>iverilog -g2001 -o sim tb_cpu_core.v cpu_*.v
+vvp sim</code></pre>
+      <p>정상 실행 시 명령어 진행 상황이 출력되고, 마지막에 <code>OUT=55 (0x37)</code> 및 <code>PASS: 1+2+...+10 = 55</code>가 표시된 뒤 시뮬레이션이 종료됩니다. 테스트벤치는 HLT 진입을 기다리며, 2000 사이클을 넘으면 실패로 판정합니다.</p>
+      <h3>Quartus 시뮬레이션</h3>
+      <p><code>cpu_sim.qpf</code> 프로젝트는 <code>cpu_core</code>를 최상위로 사용하는 데이터패스 프로젝트입니다. <code>cpu_core_sim.vwf</code> 파형 파일로 클록과 리셋을 인가하고 PC, IR, ACC, Z, OUT 및 상태 신호를 관찰할 수 있습니다.</p>
+    </section>
+
+    <section id="board">
+      <h2>DE1-SoC 보드 실행</h2>
+      <p><code>myCPU.qpf</code>는 DE1-SoC용 Quartus 프로젝트입니다. 현재 프로젝트 설정은 <code>DE1_SoC_cpu_top_v2.v</code>를 포함하며, 해당 파일 안의 최상위 모듈명은 <code>DE1_SoC_cpu_top</code>입니다.</p>
+      <ol>
+        <li>Quartus에서 <code>myCPU.qpf</code>를 엽니다.</li>
+        <li>현재 설정에 선택된 최상위 모듈과 핀 할당을 확인한 뒤 컴파일합니다.</li>
+        <li>보드에 FPGA 이미지를 다운로드합니다.</li>
+        <li>KEY0를 눌러 리셋한 뒤 놓으면 프로그램이 시작됩니다. SW0는 CPU 속도 모드를 선택합니다.</li>
+      </ol>
+      <div class="callout">
+        <strong>두 최상위 파일은 동시에 사용하지 마세요.</strong>
+        <code>DE1_SoC_cpu_top.v</code>와 <code>DE1_SoC_cpu_top_v2.v</code>는 모두 <code>DE1_SoC_cpu_top</code> 모듈을 정의합니다. 빌드에는 한 파일만 포함해야 합니다. v2는 외부 WaveForms 입력용 GPIO 동기화 및 입력 조합을 추가한 버전입니다.
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>보드 표시</th><th>신호</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td>HEX1–HEX0</td><td>OUT</td><td>OUT 레지스터의 8비트 결과를 16진수로 표시합니다. 이 예제의 결과는 37입니다.</td></tr>
+            <tr><td>HEX3–HEX2</td><td>ACC</td><td>현재 누산기 값을 표시합니다.</td></tr>
+            <tr><td>HEX4</td><td>PC</td><td>현재 프로그램 카운터를 표시합니다.</td></tr>
+            <tr><td>HEX5</td><td>FSM 상태</td><td>FETCH=0, DECODE=1, EXECUTE=2, HALT=3을 표시합니다.</td></tr>
+            <tr><td>LEDR[7:0]</td><td>ACC</td><td>현재 누산기 값을 LED로 표시합니다.</td></tr>
+            <tr><td>LEDR[9]</td><td>halted</td><td>HLT 명령 실행 후 켜집니다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>기본 top 파일은 보드의 SW0와 KEY0를 사용합니다. v2는 JP1의 GPIO_0[3]을 SW0 입력과 OR하고 GPIO_0[5]를 KEY0 입력과 AND합니다. 따라서 GPIO_0[5]가 0이면 active-low 리셋이 활성화됩니다. v2의 분주 출력은 SW0=0일 때 약 0.75 Hz, SW0=1일 때 약 5.96 Hz입니다.</p>
+      <p class="lead">실제 보드에서 핀 배치와 동작을 확인한 결과는 프로젝트 README의 검증 상태를 참고하세요. 보드별 핀 할당이 바뀌면 사용 중인 top 모듈 및 QSF 설정을 함께 확인해야 합니다.</p>
+    </section>
+
+    <section id="files">
+      <h2>주요 파일 안내</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>파일</th><th>역할</th></tr></thead>
+          <tbody>
+            <tr><td><code>cpu_core.v</code></td><td>CPU 데이터패스와 하위 모듈 연결</td></tr>
+            <tr><td><code>cpu_ctrl.v</code></td><td>FSM, opcode 디코딩, 제어 신호 생성</td></tr>
+            <tr><td><code>cpu_alu.v</code></td><td>산술·논리 연산 및 zero 결과 생성</td></tr>
+            <tr><td><code>cpu_rom.v</code></td><td>1부터 10까지 더하는 예제 프로그램 저장</td></tr>
+            <tr><td><code>cpu_ram.v</code></td><td>16 × 8비트 데이터 RAM</td></tr>
+            <tr><td><code>tb_cpu_core.v</code></td><td>자동 검증 테스트벤치</td></tr>
+            <tr><td><code>hex7seg.v</code></td><td>4비트 값을 active-low 7세그먼트 패턴으로 변환</td></tr>
+            <tr><td><code>DE1_SoC_cpu_top.v</code></td><td>기본 DE1-SoC 보드용 최상위 모듈</td></tr>
+            <tr><td><code>DE1_SoC_cpu_top_v2.v</code></td><td>외부 GPIO 입력을 지원하는 보드용 최상위 모듈</td></tr>
+            <tr><td><code>cpu_sim.qpf</code>, <code>myCPU.qpf</code></td><td>CPU 코어 시뮬레이션 및 DE1-SoC용 Quartus 프로젝트</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>이 문서는 프로젝트 소스와 설정을 바탕으로 작성한 예제 안내서입니다. 실습 환경에 따라 Quartus, 시뮬레이터 및 FPGA 보드 설정이 다를 수 있습니다.</p>
+  </footer>
+</body>
+</html>

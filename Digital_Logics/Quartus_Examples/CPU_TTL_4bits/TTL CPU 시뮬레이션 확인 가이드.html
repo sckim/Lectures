@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TTL CPU 시뮬레이션 확인 가이드</title>
+<style>
+:root{--ink:#16202E;--paper:#F6F5F0;--teal:#0F7B8A;--amber:#B5651D;--mut:#4A5668;--line:#d9d6cc}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 'Noto Sans KR',system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:26px;margin:0 0 6px}h2{font-size:20px;margin:36px 0 10px;padding-top:14px;border-top:2px solid var(--ink)}h3{font-size:16px;margin:20px 0 4px;color:var(--teal)}
+.sub{color:var(--mut);margin:0 0 18px}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:15px}th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}th{background:#E3ECEE}
+code,pre{font-family:'JetBrains Mono',Consolas,monospace;font-size:13.5px}code{background:#ebe9e0;padding:1px 5px;border-radius:4px}
+pre{background:var(--ink);color:#F6F5F0;padding:12px 14px;border-radius:8px;overflow-x:auto;position:relative}
+.note{border-left:4px solid var(--amber);background:#fbf3e8;padding:8px 14px;margin:14px 0}
+.ok{border-left:4px solid var(--teal);background:#e8f3f4;padding:8px 14px;margin:14px 0}
+button.cp{position:absolute;top:6px;right:6px;font-size:12px;border:0;border-radius:5px;padding:3px 8px;background:#F6F5F0;color:var(--ink);cursor:pointer}
+ol li,ul li{margin:4px 0}
+</style></head><body><main>
+<h1>TTL CPU 시뮬레이션 확인 가이드</h1>
+<p class="sub">4비트 누산기 CPU (74LS 칩 26개)를 세 단계로 검증하는 방법. 기대 결과는 모든 단계에서 같다: OUT = 5, 4, 3, 2, 1, 15, 7 이후 정지.</p>
+
+<h2>1. 무엇을 확인하는가</h2>
+<table>
+<tr><th>단계</th><th>도구</th><th>확인하는 것</th><th>상태</th></tr>
+<tr><td>① 구조 시뮬레이션</td><td>iverilog</td><td>넷리스트 (칩 연결) 자체가 맞는가</td><td>실행 완료, PASS</td></tr>
+<tr><td>② 회로도 시뮬레이션</td><td>Quartus 18.1 (VWF)</td><td>실제 74xx 매크로로 그린 .bdf가 맞는가</td><td>미실행 (컴파일만 통과)</td></tr>
+<tr><td>③ 브레드보드 모델</td><td>Proteus</td><td>핀 극성, 전원, 클록 등 실제 배선 감각</td><td>미실행</td></tr>
+</table>
+<p>①은 내가 만든 칩 모델(<code>ttl_models.v</code>)을 쓴다. 따라서 ①이 통과해도 Quartus 매크로가 같은 동작을 한다는 보증은 아니다. 그 간극을 ②가 메운다.</p>
+
+<h2>2. 단계 ①: iverilog 구조 시뮬레이션</h2>
+<p>폴더 <code>강의15_TTL_CPU\sim</code>에서 실행한다.</p>
+<pre><button class="cp" onclick="cp(this)">복사</button>iverilog -o sim.vvp tb_ttl_cpu.v ttl_cpu.v ttl_models.v
+vvp sim.vvp</pre>
+<p>다음과 같이 나오면 통과이다.</p>
+<pre>t=170000  OUT &lt;= 5 (0x5)   ACC=5
+t=350000  OUT &lt;= 4 (0x4)   ACC=4
+...
+t=1190000  OUT &lt;= 15 (0xf)   ACC=15
+t=1430000  OUT &lt;= 7 (0x7)   ACC=7
+cycles=74  OUT count=7  last OUT=7  halted=1  errors=0
+PASS: TTL CPU OUT = 5 4 3 2 1 15 7</pre>
+<p>파형을 보려면 생성된 <code>tb_ttl_cpu.vcd</code>를 GTKWave 등으로 연다. 볼 신호는 <code>clk, rst_n, f, d, e, h, pc0..3, acc0..3, out0..3, nz</code>이다.</p>
+
+<h2>3. 단계 ②: Quartus에서 회로도 시뮬레이션</h2>
+<p>이 단계는 아직 실행해 보지 않았다. Quartus 18.1 Lite의 일반적인 절차이며, 메뉴 이름이 다르면 같은 기능의 항목을 찾는다. 회로도를 Verilog로 내보내는 기능은 74xx 모듈 이름이 숫자로 시작해서 실패했으므로, 프로젝트 안에서 직접 시뮬레이션하는 방법을 쓴다.</p>
+<ol>
+<li><code>quartus\ttl_cpu_sch.qpf</code>를 연다. Processing → Start Compilation으로 오류가 없는지 본다 (이미 0 errors 확인).</li>
+<li>File → New → University Program VWF를 만든다.</li>
+<li>Edit → Insert Node or Bus → Node Finder에서 Filter를 Pins: all로 하고 List를 눌러 모든 핀을 추가한다.</li>
+<li>입력 파형을 정한다.
+<table><tr><th>핀</th><th>설정</th></tr>
+<tr><td><code>clk</code></td><td>Clock, 주기 20 ns</td></tr>
+<tr><td><code>rst_n</code></td><td>0으로 시작, 약 45 ns 지점에서 1로 올리고 계속 유지</td></tr>
+<tr><td>Grid / End Time</td><td>End Time 1.6 µs 이상</td></tr></table></li>
+<li>Simulation → Options에서 Functional 시뮬레이션을 선택하고, Simulation → Generate Functional Simulation Netlist를 실행한다.</li>
+<li>Simulation → Run Functional Simulation을 실행한다.</li>
+<li>결과 파형에서 <code>out0..out3</code>를 4비트 버스로 묶어 (Group) 값이 아래 표와 같은지 본다.</li>
+</ol>
+<div class="note">시뮬레이션이 시작되지 않거나 모델 오류가 나오면 Quartus 설치에 ModelSim이 필요한지 확인한다. 이 부분은 내가 확인하지 못했다.</div>
+
+<h3>기대 파형</h3>
+<p>한 명령어는 3클록 (FETCH, DECODE, EXECUTE)이다. 루프 <code>OUT, SUBI, JNZ</code>는 9클록 = 180 ns마다 반복되므로 OUT 값이 180 ns 간격으로 바뀐다.</p>
+<svg viewBox="0 0 860 215" width="100%" role="img" aria-label="OUT 레지스터 값의 시간 변화: 5,4,3,2,1,15,7"><line x1="50" x2="840" y1="170" y2="170" stroke="#16202E"/><line x1="50.0" x2="50.0" y1="20" y2="174" stroke="#ccc"/><text x="50.0" y="190" font-size="11" fill="#667" text-anchor="middle">0</text><line x1="177.4" x2="177.4" y1="20" y2="174" stroke="#ccc"/><text x="177.4" y="190" font-size="11" fill="#667" text-anchor="middle">250</text><line x1="304.8" x2="304.8" y1="20" y2="174" stroke="#ccc"/><text x="304.8" y="190" font-size="11" fill="#667" text-anchor="middle">500</text><line x1="432.3" x2="432.3" y1="20" y2="174" stroke="#ccc"/><text x="432.3" y="190" font-size="11" fill="#667" text-anchor="middle">750</text><line x1="559.7" x2="559.7" y1="20" y2="174" stroke="#ccc"/><text x="559.7" y="190" font-size="11" fill="#667" text-anchor="middle">1000</text><line x1="687.1" x2="687.1" y1="20" y2="174" stroke="#ccc"/><text x="687.1" y="190" font-size="11" fill="#667" text-anchor="middle">1250</text><line x1="814.5" x2="814.5" y1="20" y2="174" stroke="#ccc"/><text x="814.5" y="190" font-size="11" fill="#667" text-anchor="middle">1500</text><polyline points="50.0,170.0 146.8,170.0 146.8,116.7 238.6,116.7 238.6,127.3 330.3,127.3 330.3,138.0 422.1,138.0 422.1,148.7 513.8,148.7 513.8,159.3 666.7,159.3 666.7,10.0 789.0,10.0 789.0,95.3 840.0,95.3" fill="none" stroke="#0F7B8A" stroke-width="3"/><text x="192.7" y="108.7" font-size="13" fill="#16202E" text-anchor="middle">5</text><text x="284.5" y="119.3" font-size="13" fill="#16202E" text-anchor="middle">4</text><text x="376.2" y="130.0" font-size="13" fill="#16202E" text-anchor="middle">3</text><text x="467.9" y="140.7" font-size="13" fill="#16202E" text-anchor="middle">2</text><text x="590.3" y="151.3" font-size="13" fill="#16202E" text-anchor="middle">1</text><text x="727.9" y="2.0" font-size="13" fill="#16202E" text-anchor="middle">15</text><text x="814.5" y="87.3" font-size="13" fill="#16202E" text-anchor="middle">7</text><text x="50" y="14" font-size="12" fill="#667">OUT[3:0] (10진), 가로축은 ns</text></svg>
+<table>
+<tr><th>순서</th><th>OUT (10진)</th><th>OUT (2진)</th><th>설명</th></tr>
+<tr><td>1</td><td>5</td><td>0101</td><td>LDI 5 후 첫 OUT</td></tr>
+<tr><td>2 ~ 5</td><td>4, 3, 2, 1</td><td>0100, 0011, 0010, 0001</td><td>SUBI 1과 JNZ 루프</td></tr>
+<tr><td>6</td><td>15</td><td>1111</td><td>ACC=0에서 ADDI 9, ADDI 6. 4비트 합 15</td></tr>
+<tr><td>7</td><td>7</td><td>0111</td><td>ADDI 1로 16이 넘쳐 0이 되고 Z=1이므로 JZ가 분기해 LDI 7, OUT</td></tr>
+<tr><td>끝</td><td colspan="3"><code>h</code>=1 (HALT)이고 이후 클록에도 <code>pc0..3</code>과 <code>out</code>이 변하지 않는다</td></tr>
+</table>
+
+<h3>결과가 다를 때 보는 순서</h3>
+<table>
+<tr><th>증상</th><th>먼저 의심할 곳</th></tr>
+<tr><td><code>f, d, e</code>가 돌지 않음</td><td>74175 클리어 (<code>rst_n</code>) 극성, 초기 상태</td></tr>
+<tr><td>PC가 증가하지 않거나 분기가 안 됨</td><td>74161 <code>/LOAD</code> 극성 (<code>ldn</code>), <code>ENP/ENT</code></td></tr>
+<tr><td>ACC나 OUT이 갱신되지 않음</td><td>74377 <code>/EN</code> 극성 (active-low)</td></tr>
+<tr><td>값이 항상 어긋남</td><td>74283 입력 순서, SUBI의 XOR와 <code>cin</code></td></tr>
+<tr><td>ROM 내용이 틀림</td><td>74154 출력이 active-low인지, 74LS30 입력 배정</td></tr>
+</table>
+<p>원인을 좁히려면 ①의 파형과 ②의 파형을 같은 신호끼리 겹쳐 처음 어긋나는 시점을 찾는다. 그 시점의 칩이 모델과 매크로의 차이가 있는 곳이다.</p>
+
+<h2>4. 단계 ③: Proteus</h2>
+<ol>
+<li>폴더의 <code>PROTEUS_가이드.md</code>와 <code>proteus_wiring.csv</code>를 보며 칩을 배치하고 결선한다. 핀 번호가 아니라 핀 기능명으로 연결한다.</li>
+<li><code>clk</code>에 클록 발생기 (1 Hz~1 kHz), <code>rst_n</code>에 푸시버튼과 풀업을 둔다.</li>
+<li><code>out0..3</code>, <code>h</code>, <code>nz</code>에 LED를 달고 재생한다. 5, 4, 3, 2, 1, 15, 7이 이진수로 표시된 뒤 <code>h</code> LED가 켜지면 통과이다.</li>
+</ol>
+<div class="note">Proteus 부품의 핀 극성과 결선 표는 아직 Proteus에서 확인하지 않았다. 74LS30, 74LS175, 74LS377의 데이터시트는 데이터시트 폴더에 없어 별도 확인이 필요하다.</div>
+
+<h2>5. 수업에서 보여 주는 순서 (제안)</h2>
+<ol>
+<li>회로도(.bdf)를 열어 칩 단위 구조를 보여 준다.</li>
+<li>Quartus 파형에서 <code>f → d → e</code>가 한 칸씩 이동하는 것을 보여 준다. 원-핫 상태이다.</li>
+<li>OUT 파형이 5에서 1로 내려가고 15로 뛰는 순간을 짚는다. 4비트 오버플로의 시각화이다.</li>
+<li>Proteus LED로 같은 결과를 보여 준다.</li>
+</ol>
+</main>
+<script>function cp(b){var t=b.parentElement.innerText.replace(/^복사\n?/,'');try{navigator.clipboard.writeText(t);b.textContent='복사됨'}catch(e){b.textContent='실패'}}</script>
+</body></html>
